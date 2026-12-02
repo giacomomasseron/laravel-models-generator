@@ -62,6 +62,53 @@ it('strips the foreign column prefix from belongsTo names', function (): void {
     expect($names)->toBe(['author']);
 });
 
+it('keeps belongsTo names unique when foreign keys to the same table fall back to its name', function (): void {
+    DB::statement('CREATE TABLE employees (id INTEGER PRIMARY KEY)');
+    DB::statement('CREATE TABLE payments (
+        id INTEGER PRIMARY KEY,
+        paid_by INTEGER NOT NULL,
+        approved_by INTEGER NOT NULL,
+        CONSTRAINT fk_payments_paid_by FOREIGN KEY (paid_by) REFERENCES employees (id),
+        CONSTRAINT fk_payments_approved_by FOREIGN KEY (approved_by) REFERENCES employees (id)
+    )');
+
+    $tables = (new Connector('testing'))->listTables();
+
+    $names = array_map(fn (BelongsTo $rel): string => $rel->name, array_values($tables['payments']->belongsTo));
+    $properties = array_map(fn ($property): string => $property->field, $tables['payments']->properties);
+
+    expect($names)->toHaveCount(2)
+        ->and(array_unique($names))->toHaveCount(2)
+        ->and($names)->toContain('employee')
+        ->and(array_values(array_diff($names, ['employee']))[0])->toBeIn(['employeeAsPaidBy', 'employeeAsApprovedBy'])
+        ->and($properties)->toContain(...array_map(fn (string $name): string => '$'.$name, $names));
+});
+
+it('keeps belongsToMany names unique when two pivots link the same tables', function (): void {
+    DB::statement('CREATE TABLE songs (id INTEGER PRIMARY KEY)');
+    DB::statement('CREATE TABLE genres (id INTEGER PRIMARY KEY)');
+    DB::statement('CREATE TABLE song_genre (
+        song_id INTEGER NOT NULL,
+        genre_id INTEGER NOT NULL,
+        CONSTRAINT fk_song_genre_song FOREIGN KEY (song_id) REFERENCES songs (id),
+        CONSTRAINT fk_song_genre_genre FOREIGN KEY (genre_id) REFERENCES genres (id)
+    )');
+    DB::statement('CREATE TABLE songs_genres (
+        song_id INTEGER NOT NULL,
+        genre_id INTEGER NOT NULL,
+        CONSTRAINT fk_songs_genres_song FOREIGN KEY (song_id) REFERENCES songs (id),
+        CONSTRAINT fk_songs_genres_genre FOREIGN KEY (genre_id) REFERENCES genres (id)
+    )');
+
+    $tables = (new Connector('testing'))->listTables();
+
+    $names = array_map(fn (BelongsToMany $rel): string => $rel->name, $tables['songs']->belongsToMany);
+
+    expect($names)->toHaveCount(2)
+        ->and(array_unique($names))->toHaveCount(2)
+        ->and($names)->toContain('genres');
+});
+
 it('strips only the primary key suffix when disambiguating hasMany names', function (): void {
     DB::statement('CREATE TABLE accounts (id INTEGER PRIMARY KEY)');
     DB::statement('CREATE TABLE transfers (

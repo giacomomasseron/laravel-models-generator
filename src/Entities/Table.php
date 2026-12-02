@@ -37,9 +37,15 @@ class Table extends Entity
                 $singularName.'_'.$singularRelated,
                 $singularRelated.'_'.$singularName,
             ];
+            $relationName = null;
             if (in_array($belongsToMany->pivot, $conventionalPivotNames, true)) {
                 $relationName = Str::camel(Str::plural($belongsToMany->related));
-            } else {
+                // A second conventional pivot between the same tables gets the pivot-qualified name below.
+                if (in_array(NamingHelper::caseRelationName($relationName), array_column($this->belongsToMany, 'name'), true)) {
+                    $relationName = null;
+                }
+            }
+            if ($relationName === null) {
                 $pivotPrefix = $belongsToMany->pivot.'_';
                 if (str_starts_with($belongsToMany->related, $pivotPrefix)) {
                     $related = substr($belongsToMany->related, strlen($pivotPrefix));
@@ -80,6 +86,11 @@ class Table extends Entity
                 $relationName = Str::camel($strippedColumnName);
             } else {
                 $relationName = Str::camel(Str::singular($this->dbalVersion->getForeignTableName($belongsTo->foreignKey)));
+            }
+            // Another foreign key already has this name (e.g. paid_by and approved_by both referencing users):
+            // qualify this one with its column, as colliding hasMany names are qualified.
+            if (in_array(NamingHelper::caseRelationName($relationName), array_column($this->belongsTo, 'name'), true)) {
+                $relationName = $relationName.'As'.ucfirst(Str::camel($localColumnName));
             }
             $belongsTo->name = NamingHelper::caseRelationName($relationName);
             $belongsTo->foreignClassName = $foreignClassName;
