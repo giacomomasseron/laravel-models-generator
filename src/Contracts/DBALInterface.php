@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GiacomoMasseroni\LaravelModelsGenerator\Contracts;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
@@ -60,7 +61,14 @@ interface DBALInterface
 
     public function getColumnName(Column $column): string;
 
-    public function getColumnType(Column $column): Type;
+    public function getColumnType(Connection $connection, Column $column): Type;
+
+    /**
+     * Builds a column definition, for columns the schema manager cannot introspect (e.g. view columns).
+     *
+     * @param  non-empty-string  $name
+     */
+    public function createColumn(string $name, string $typeName, bool $notNull): Column;
 
     public function getForeignKeyName(ForeignKeyConstraint $foreignKeyConstraint): string;
 }
