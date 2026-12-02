@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GiacomoMasseroni\LaravelModelsGenerator\DbAbstractionLayers\DBAL\DBAL4;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
@@ -87,9 +88,18 @@ class DBAL implements DBALInterface
         return $column->getObjectName()->getIdentifier()->getValue();
     }
 
-    public function getColumnType(Column $column): Type
+    public function getColumnType(Connection $connection, Column $column): Type
     {
-        return Type::getType($column->getTypeName());
+        return $connection->getConfiguration()->getTypeProvider()->get($column->getTypeName());
+    }
+
+    public function createColumn(string $name, string $typeName, bool $notNull): Column
+    {
+        return Column::editor()
+            ->setQuotedName($name)
+            ->setTypeName($typeName)
+            ->setNotNull($notNull)
+            ->create();
     }
 
     public function getForeignKeyName(ForeignKeyConstraint $foreignKeyConstraint): string

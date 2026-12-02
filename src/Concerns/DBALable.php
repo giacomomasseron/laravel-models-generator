@@ -130,7 +130,7 @@ trait DBALable
                 $primaryKeyName = $primaryKeyColumns[0];
                 foreach ($columns as $column) {
                     if ($this->dbal()->getColumnName($column) == $primaryKeyName) {
-                        $dbTable->primaryKey = new PrimaryKey($primaryKeyName, $column->getAutoincrement(), $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($column))));
+                        $dbTable->primaryKey = new PrimaryKey($primaryKeyName, $column->getAutoincrement(), $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($this->conn, $column))));
 
                         break;
                     }
@@ -179,8 +179,8 @@ trait DBALable
             /** @var Column $column */
             foreach ($columns as $column) {
                 $columnName = $this->dbal()->getColumnName($column);
-                $laravelColumnType = $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($column)), $dbTable);
-                $dbTable->casts[$columnName] = $this->laravelColumnTypeForCast($this->mapColumnType($this->dbal()->getColumnType($column)), $dbTable);
+                $laravelColumnType = $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($this->conn, $column)), $dbTable);
+                $dbTable->casts[$columnName] = $this->laravelColumnTypeForCast($this->mapColumnType($this->dbal()->getColumnType($this->conn, $column)), $dbTable);
 
                 $properties[] = new Property(
                     '$'.$columnName,
