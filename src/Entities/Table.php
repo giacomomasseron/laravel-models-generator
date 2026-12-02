@@ -29,12 +29,20 @@ class Table extends Entity
         }
 
         if ($alreadyInserted === false) {
-            if ($belongsToMany->pivot == $this->name.'_'.$belongsToMany->related ||
-                $belongsToMany->pivot == $belongsToMany->related.'_'.$this->name) {
+            $singularName = Str::singular($this->name);
+            $singularRelated = Str::singular($belongsToMany->related);
+            $conventionalPivotNames = [
+                $this->name.'_'.$belongsToMany->related,
+                $belongsToMany->related.'_'.$this->name,
+                $singularName.'_'.$singularRelated,
+                $singularRelated.'_'.$singularName,
+            ];
+            if (in_array($belongsToMany->pivot, $conventionalPivotNames, true)) {
                 $relationName = Str::camel(Str::plural($belongsToMany->related));
             } else {
-                if (Str::start($belongsToMany->related, $belongsToMany->pivot)) {
-                    $related = str_replace($belongsToMany->pivot.'_', '', $belongsToMany->related);
+                $pivotPrefix = $belongsToMany->pivot.'_';
+                if (str_starts_with($belongsToMany->related, $pivotPrefix)) {
+                    $related = substr($belongsToMany->related, strlen($pivotPrefix));
                 } else {
                     $related = $belongsToMany->related;
                 }
@@ -67,8 +75,9 @@ class Table extends Entity
             // $foreignClassName = implode(array_map('ucfirst', explode('.' , ucfirst(Str::camel(Str::singular($belongsTo->foreignKey->getForeignTableName()))))));
             $foreignColumnName = $this->dbalVersion->getForeignColumns($belongsTo->foreignKey)[0];
             $localColumnName = $this->dbalVersion->getLocalColumns($belongsTo->foreignKey)[0];
-            if (str_contains($localColumnName, $foreignColumnName) && $localColumnName != $foreignColumnName) {
-                $relationName = Str::camel(str_replace($foreignColumnName, '', $localColumnName));
+            $strippedColumnName = NamingHelper::stripKeyFromColumnName($localColumnName, $foreignColumnName);
+            if ($strippedColumnName !== null) {
+                $relationName = Str::camel($strippedColumnName);
             } else {
                 $relationName = Str::camel(Str::singular($this->dbalVersion->getForeignTableName($belongsTo->foreignKey)));
             }
@@ -100,7 +109,8 @@ class Table extends Entity
     {
         foreach ($this->hasMany as $key => $hasMany) {
             if ($this->thereIsAnotherHasMany($hasMany)) {
-                $this->hasMany[$key]->name = NamingHelper::caseRelationName(Str::camel(Str::plural($hasMany->name)).'As'.ucfirst(Str::camel(str_replace($this->primaryKey->name ?? '', '', $hasMany->foreignKeyName))));
+                $foreignKeyRole = NamingHelper::stripKeyFromColumnName($hasMany->foreignKeyName, $this->primaryKey->name ?? '') ?? $hasMany->foreignKeyName;
+                $this->hasMany[$key]->name = NamingHelper::caseRelationName(Str::camel(Str::plural($hasMany->name)).'As'.ucfirst(Str::camel($foreignKeyRole)));
             } else {
                 $this->hasMany[$key]->name = NamingHelper::caseRelationName(Str::plural($hasMany->name));
             }
