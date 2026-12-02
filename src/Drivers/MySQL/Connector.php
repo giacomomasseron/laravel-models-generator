@@ -7,7 +7,6 @@ namespace GiacomoMasseroni\LaravelModelsGenerator\Drivers\MySQL;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Schema\Column;
-use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use GiacomoMasseroni\LaravelModelsGenerator\Concerns\DBALable;
 use GiacomoMasseroni\LaravelModelsGenerator\Contracts\DriverConnectorInterface;
@@ -70,15 +69,16 @@ class Connector extends DriverConnector implements DriverConnectorInterface
         $columns = [];
         foreach ($rows as $row) {
             $name = (string) $row['name'];
+            if ($name === '') {
+                continue;
+            }
             $dbType = strtolower((string) $row['type']);
 
             $doctrineType = $platform->hasDoctrineTypeMappingFor($dbType)
                 ? $platform->getDoctrineTypeMapping($dbType)
                 : Types::STRING;
 
-            $columns[strtolower($name)] = new Column($name, Type::getType($doctrineType), [
-                'notnull' => $row['nullable'] === 'NO',
-            ]);
+            $columns[strtolower($name)] = $this->dbal()->createColumn($name, $doctrineType, $row['nullable'] === 'NO');
         }
 
         return $columns;
@@ -98,8 +98,8 @@ class Connector extends DriverConnector implements DriverConnectorInterface
         /** @var Column $column */
         foreach ($columns as $column) {
             $columnName = $this->dbal()->getColumnName($column);
-            $laravelColumnType = $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($column)), $dbView);
-            $dbView->casts[$columnName] = $this->laravelColumnTypeForCast($this->mapColumnType($this->dbal()->getColumnType($column)), $dbView);
+            $laravelColumnType = $this->laravelColumnType($this->mapColumnType($this->dbal()->getColumnType($this->conn, $column)), $dbView);
+            $dbView->casts[$columnName] = $this->laravelColumnTypeForCast($this->mapColumnType($this->dbal()->getColumnType($this->conn, $column)), $dbView);
 
             $properties[] = new Property(
                 '$'.$columnName,
