@@ -2,6 +2,21 @@
 
 All notable changes to `laravel-models-generator` will be documented in this file.
 
+## v3.2.0 - 2026-12-02
+
+### Features
+
+- Fix relationship names that removed the key name from inside a column name: `video_id` now gives `video()` instead of `veo()`, and `provider_id` gives `provider()` instead of `prover()`
+- Recognise singular pivot table names: the standard `post_tag` pivot now gives `tags()` instead of `postTagTags()`
+- Only remove the pivot name from a related table name when it is a prefix of it
+- Keep generated relationship names unique when two foreign keys reference the same table (`paid_by` and `approved_by` give `user()` and `userAsApprovedBy()`) or two pivots link the same tables
+- Resolve column types through the connection's type provider, replacing `Type::getType()`, which DBAL v4.6 deprecates
+- Raise the minimum `doctrine/dbal` v4 version to 4.6 (DBAL v3 support is unchanged)
+
+### Upgrade notes
+
+- Regenerating models renames the relationships affected by the fixes above, for example `veo()` → `video()` and `postTagTags()` → `tags()`. Update any code that calls the old names.
+
 ## v3.1.1 - 2026-11-11
 
 ### Features
